@@ -1,0 +1,97 @@
+---
+- name: Provision VPS for deploy-pipeline
+  hosts: vps
+  become: true
+
+  vars:
+    domain_name: "{{ domain_name | default('_') }}"
+    app_dir: /opt/deploy-pipeline
+
+  tasks:
+    - name: Update apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Install base packages
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - nginx
+          - certbot
+          - python3-certbot-nginx
+          - ufw
+        state: present
+
+    - name: Check if Docker is already installed
+      ansible.builtin.command: docker --version
+      register: docker_check
+      failed_when: false
+      changed_when: false
+
+    - name: Install Docker via official convenience script
+      when: docker_check.rc != 0
+      block:
+        - name: Download Docker install script
+          ansible.builtin.get_url:
+            url: https://get.docker.com
+            dest: /tmp/get-docker.sh
+            mode: "0755"
+
+        - name: Run Docker install script
+          ansible.builtin.command: sh /tmp/get-docker.sh
+
+    - name: Ensure Docker service is enabled and running
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Configure UFW defaults
+      community.general.ufw:
+        state: enabled
+        policy: deny
+        direction: incoming
+
+    - name: Allow SSH, HTTP, HTTPS through firewall
+      community.general.ufw:
+        rule: allow
+        port: "{{ item }}"
+        proto: tcp
+      loop:
+        - "22"
+        - "80"
+        - "443"
+
+    - name: Create app directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy nginx site config
+      ansible.builtin.template:
+        src: ../nginx/app.conf.j2
+        dest: /etc/nginx/sites-available/deploy-pipeline
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Enable nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/deploy-pipeline
+        dest: /etc/nginx/sites-enabled/deploy-pipeline
+        state: link
+      notify: Reload nginx
+
+    - name: Remove default nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded
