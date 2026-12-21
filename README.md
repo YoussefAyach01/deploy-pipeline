@@ -56,6 +56,8 @@ SMOKE_BASE_URL=http://localhost:3000 npm test
 
 `.github/workflows/deploy.yml` runs on every push to `main`: typechecks and builds, then copies the app to the VPS and runs `docker compose up -d --build`.
 
+The deploy job is opt-in: it only runs when the repository variable `DEPLOY_ENABLED` is `true` (Settings → Secrets and variables → Actions → Variables). Without it, CI runs the typecheck and build and skips the deploy, so forks stay green.
+
 Required GitHub Actions secrets (repo Settings → Secrets and variables → Actions):
 
 | Secret | Value |

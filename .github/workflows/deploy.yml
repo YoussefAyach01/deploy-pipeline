@@ -17,6 +17,8 @@ jobs:
       - run: npm run build
 
   deploy:
+    # Runs only when you opt in: set repo variable DEPLOY_ENABLED=true and add the VPS secrets.
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
     needs: test
     runs-on: ubuntu-latest
     steps:
