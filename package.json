@@ -1,6 +1,7 @@
 {
   "name": "deploy-pipeline",
   "version": "1.0.0",
+  "license": "MIT",
   "description": "Minimal link-shortener API used to demonstrate a real CI/CD + Ansible IaC pipeline to a self-managed VPS",
   "type": "module",
   "main": "dist/server.js",
